@@ -133,7 +133,7 @@ async function consultar() {
   try {
     let liberacoes = [];
     let offset = 0;
-    const limit = 1000;
+    const limit = 51;
 
     while (true) {
       progressText.textContent = `Buscando ordens`;
@@ -157,7 +157,8 @@ async function consultar() {
     orders = liberacoes;
 
     progressText.textContent = `Filtrando ordens`;
-    liberacoes = liberacoes.filter(item => item.description !== "marketplace_shipment");
+    liberacoes = liberacoes.filter(item => item.description !== "marketplace_shipment" && item.status !== "cancelled");
+    console.log(liberacoes);
 
     const quantLib = liberacoes.length;
     const percentLib = 100 / quantLib;
@@ -169,10 +170,17 @@ async function consultar() {
         const dateFormated = moment(lib.date_created).tz('America/Sao_Paulo').format().slice(0, 10);
         const [ano, mes, dia] = dateFormated.split('-');
         const dataBR = `${dia}/${mes}/${ano}`;
+        let pack_id = lib.pack_id;
+
+        if (pack_id === null) {
+          pack_id = "-";
+        };
 
         resultado.push({
           date: dataBR,
-          order: lib.order.id,
+          order: lib.id,
+          pack_id: pack_id,
+          id_shipping: lib.shipping.id,
           nfe: 0
         });
       } catch (e) {
@@ -196,7 +204,11 @@ async function consultar() {
 
         const data = await response.json();
 
-        res.nfe = data.invoice_number;
+        if (data === null) {
+          res.nfe = "-";
+        } else {
+          res.nfe = data.invoice_number;
+        }
 
         percentBar = percentBar + percentLib;
         barInBar.style.width = `${percentBar}%`
@@ -220,7 +232,7 @@ async function exportarParaExcel() {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Dados');
 
-  const headerPlan = ["Data", "Nº Ordem", "NF-e"];
+  const headerPlan = ["Data", "Nº Ordem", "Pack ID", "ID de Envio", "NF-e"];
 
   // Adiciona o cabeçalho
   worksheet.addRow(headerPlan);
@@ -229,7 +241,9 @@ async function exportarParaExcel() {
   resultFinal.forEach(item => {
     worksheet.addRow([
       item.date,
-      Number(item.order),
+      { richText: [{ text: item.order.toString() }] },
+      { richText: [{ text: (item.pack_id || "-").toString() }] },
+      { richText: [{ text: item.id_shipping.toString() }] },
       item.nfe
     ]);
   });
@@ -254,8 +268,11 @@ async function exportarParaExcel() {
 
   // Centralizar toda a coluna 2 e 4
   worksheet.getColumn(2).alignment = { horizontal: 'center' };
-  worksheet.getColumn(2).numFmt = '0';
+  worksheet.getColumn(2).numFmt = '@';
   worksheet.getColumn(3).alignment = { horizontal: 'center' };
+  worksheet.getColumn(3).numFmt = '@';
+  worksheet.getColumn(4).alignment = { horizontal: 'center' };
+  worksheet.getColumn(5).alignment = { horizontal: 'center' };
 
   // Aplicar bordas finas em todas as células da planilha (exceto cabeçalho que já tem)
   worksheet.eachRow({ includeEmpty: false }, function(row, rowNumber) {

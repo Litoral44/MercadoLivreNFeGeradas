@@ -94,7 +94,9 @@ app.post('/liberacoes/:beginDate/:endDate/:offset', async (req, res) => {
   if (!token) return res.status(400).json({ error: 'Access token não fornecido' });
 
   try {
-    const url = `https://api.mercadopago.com/v1/payments/search?range=date_created&begin_date=${beginDate}T00:00:00.000-03:00&end_date=${endDate}T23:59:59.000-03:00&status=approved&status=approved&sort=date_created&criteria=asc&limit=1000&offset=${offset}`;
+    const url = `
+    https://api.mercadolibre.com/orders/search?seller=1380709414&order.date_created.from=${beginDate}T00:00:00.000-03:00&order.date_created.to=${endDate}T23:59:59.999-03:00&offset=${offset}&sort=date_asc
+    `;
 
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
@@ -124,8 +126,7 @@ app.post('/nfe/:id', async (req, res) => {
     });
 
     if (!response.ok) {
-      const err = await response.text();
-      return res.status(response.status).json({ error: err });
+      return res.json(null)
     }
 
     const data = await response.json();
